@@ -1,6 +1,8 @@
 name: bioinfo
 channels:
+  - bioconda
   - conda-forge
+  - nodefaults
 dependencies:
   # Python
   - python=3.11

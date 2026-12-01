@@ -2,8 +2,14 @@ name: Build container image
 
 on: [push]
 
+permissions:
+  packages: write
+  contents: read
+
 jobs:
   build:
+    # forks cannot push to the kimballa05/ ghcr namespace; only run upstream
+    if: github.repository_owner == 'Kimballa05'
     runs-on: ubuntu-latest
     steps:
 
@@ -12,8 +18,8 @@ jobs:
 
     - name: update jupyter dependencies with repo2docker
       uses: jupyterhub/repo2docker-action@master
-      with: 
+      with:
         DOCKER_USERNAME: ${{github.actor}}
         DOCKER_PASSWORD: ${{secrets.GITHUB_TOKEN}}
         DOCKER_REGISTRY: "ghcr.io"
-        IMAGE_NAME: "agentic-ai-jetstream2-bioinformatics"
+        IMAGE_NAME: "kimballa05/agentic-ai-jetstream2-bioinformatics"
