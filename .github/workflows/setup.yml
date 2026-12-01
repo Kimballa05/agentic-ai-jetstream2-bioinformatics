@@ -16,4 +16,4 @@ jobs:
         DOCKER_USERNAME: ${{github.actor}}
         DOCKER_PASSWORD: ${{secrets.GITHUB_TOKEN}}
         DOCKER_REGISTRY: "ghcr.io"
-        IMAGE_NAME: "Kimballa05/agentic-ai-jetstream2-bioinformatics"
+        IMAGE_NAME: "agentic-ai-jetstream2-bioinformatics"
