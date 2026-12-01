@@ -31,6 +31,10 @@ def docker0_ip():
 
 c.JupyterHub.spawner_class = DockerSpawner
 c.DockerSpawner.image = CUSTOM_IMAGE
+# repo2docker images default CMD to a plain `jupyter notebook` server, which
+# ignores the hub's /user/<name> base URL; launch the hub-aware server instead.
+c.DockerSpawner.cmd = ["jupyterhub-singleuser"]
+c.DockerSpawner.default_url = "/lab"
 c.DockerSpawner.remove = True
 c.DockerSpawner.notebook_dir = "/home/jovyan/work"
 c.DockerSpawner.volumes = {"jupyterhub-user-{username}": "/home/jovyan/work"}
