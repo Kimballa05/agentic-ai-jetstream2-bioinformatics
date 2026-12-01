@@ -2,6 +2,10 @@ name: Build container image
 
 on: [push]
 
+permissions:
+  packages: write
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,8 +16,8 @@ jobs:
 
     - name: update jupyter dependencies with repo2docker
       uses: jupyterhub/repo2docker-action@master
-      with: 
+      with:
         DOCKER_USERNAME: ${{github.actor}}
         DOCKER_PASSWORD: ${{secrets.GITHUB_TOKEN}}
         DOCKER_REGISTRY: "ghcr.io"
-        IMAGE_NAME: "agentic-ai-jetstream2-bioinformatics"
+        IMAGE_NAME: "kimballa05/agentic-ai-jetstream2-bioinformatics"
