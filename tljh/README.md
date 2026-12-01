@@ -1,28 +1,132 @@
-# TLJH DockerSpawner config for the workshop image
+# Deploy the workshop on a TLJH instance
 
-Runs each workshop user's server in a container from
-`ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest` (the image
-built by repo2docker-action from this repo's `environment.yml`).
+Runs The Littlest JupyterHub (TLJH) on a Jetstream2 instance and spawns each
+user's JupyterLab from this repo's image,
+`ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest`, built by
+repo2docker-action from `environment.yml`. Adapted from the
+[Jetstream2 TLJH tutorial](https://gitlab.com/jetstream-cloud/jetstream2/eot/tutorials/tljh-tutorial).
 
-On the Jetstream2 TLJH instance, after installing TLJH per the
-[Jetstream2 TLJH tutorial](https://gitlab.com/jetstream-cloud/jetstream2/eot/tutorials/tljh-tutorial):
+## Prerequisites
+
+- Jetstream2 instance: Ubuntu 22.04/24.04, `m3.medium` or larger, floating IP,
+  security group open on **22** and **443**.
+- The image exists on GHCR: PR #3 merged, the "Build container image" workflow
+  finished green.
+- The GHCR package is public: GitHub → repo → Packages → package → Package
+  settings → Change visibility → Public (otherwise the instance must
+  `docker login ghcr.io` before pulling).
+
+## 1. Install TLJH
+
+Run inside `tmux` so a dropped SSH session does not kill the install:
 
 ```bash
-# DockerSpawner in the hub environment
+sudo apt-get update && sudo apt-get install -y docker.io
+tmux new -s tljh
+```
+
+```bash
+read -p "Enter admin username: " ADMIN_USER
+read -sp "Enter admin password: " ADMIN_PASSWORD
+curl -L https://tljh.jupyter.org/bootstrap.py \
+  | sudo python3 - \
+    --show-progress-page \
+    --admin "${ADMIN_USER}:${ADMIN_PASSWORD}"
+```
+
+## 2. Spawn the workshop image with DockerSpawner
+
+```bash
+git clone https://github.com/Kimballa05/agentic-ai-jetstream2-bioinformatics.git
+cd agentic-ai-jetstream2-bioinformatics
+
 sudo /opt/tljh/hub/bin/python3 -m pip install dockerspawner
 
-# the image (only needed if the package is private)
-sudo docker pull ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest
-
-# activate the spawner config
 sudo install -m 0644 tljh/docker.py /opt/tljh/config/jupyterhub_config.d/docker.py
 sudo tljh-config reload hub
 ```
 
-Verify: `sudo journalctl -u jupyterhub -n 40 --no-pager` shows
-`Using Spawner: dockerspawner.dockerspawner.DockerSpawner`, and logging in
-spawns a JupyterLab with the bioinformatics environment.
+`tljh/docker.py` runs `jupyterhub-singleuser` from the image (repo2docker's
+default CMD is a plain `jupyter notebook` server that ignores the hub's base
+URL), opens JupyterLab at `/home/jovyan` so the repo's notebooks are visible,
+and mounts a persistent `jupyterhub-user-<name>` docker volume at
+`/home/jovyan/work`.
 
-The package defaults to private; make it public in
-GitHub → Packages → package settings → Change visibility, or keep the
-`docker pull` step above.
+## 3. Configure HTTPS
+
+Jetstream2 gives every floating IP a public DNS name — find it in the
+Jetstream2 dashboard (instance → Public Address), not with `dig -x` from
+inside the instance (that returns the internal `js2local` name).
+
+```bash
+read -p "Enter Let's Encrypt email: " HTTPS_LETSENCRYPT_EMAIL
+read -p "Enter public DNS (e.g. connor-testing.proj.allocation.projects.jetstream-cloud.org): " HTTPS_TLS_DOMAIN
+sudo tljh-config set https.enabled true
+sudo tljh-config set https.letsencrypt.email "${HTTPS_LETSENCRYPT_EMAIL}"
+sudo tljh-config add-item https.letsencrypt.domains "${HTTPS_TLS_DOMAIN}"
+sudo tljh-config reload proxy
+sudo tljh-config reload hub
+```
+
+A transient `Hub not ready: (HTTP status 404)` during reload is expected; the
+next line should say `Hub reload with new configuration complete`.
+
+## 4. Add workshop users
+
+Log in as admin → **Control Panel → Admin → Add Users**. Each user gets a
+container on first login. User files in `/home/jovyan/work` persist in their
+docker volume; files outside `work/` reset to the image on restart.
+
+## 5. Verify
+
+```bash
+sudo journalctl -u jupyterhub -n 40 --no-pager | grep Spawner
+# expect: Using Spawner: dockerspawner.dockerspawner.DockerSpawner
+```
+
+Log in, open a notebook, run `import sklearn, pandas`, and in a terminal run
+`which seqkit fastqc fastp multiqc` — the bioinformatics tools are on PATH.
+
+# Reloading with new changes
+
+Three distinct change types, each with its own reload path:
+
+## The image changed (environment.yml, notebooks, postBuild)
+
+1. Push to the repo — the "Build container image" workflow rebuilds and
+   pushes `:latest` plus a SHA tag to GHCR.
+2. Pull the new image on the instance (docker does not refresh `:latest`
+   automatically):
+
+   ```bash
+   sudo docker pull ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest
+   ```
+
+3. Restart each running server so it recreates its container from the new
+   image:
+
+   ```bash
+   sudo docker stop jupyter-<username>
+   ```
+
+   (`remove = True` deletes the stopped container; the next login spawns a
+   fresh one. Anything outside `/home/jovyan/work` resets to the new image.)
+
+## The spawner config changed (tljh/docker.py)
+
+```bash
+git pull
+sudo install -m 0644 tljh/docker.py /opt/tljh/config/jupyterhub_config.d/docker.py
+sudo tljh-config reload hub
+sudo docker stop jupyter-<username>   # users respawn with the new config
+```
+
+## TLJH itself changed (users, HTTPS, limits)
+
+```bash
+sudo tljh-config reload hub     # hub config
+sudo tljh-config reload proxy   # proxy / TLS config
+```
+
+If the hub is stuck, check `sudo journalctl -u jupyterhub -n 60 --no-pager`
+and container logs with `sudo docker logs jupyter-<username> --tail 50`.
