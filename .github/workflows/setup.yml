@@ -8,6 +8,8 @@ permissions:
 
 jobs:
   build:
+    # forks cannot push to the kimballa05/ ghcr namespace; only run upstream
+    if: github.repository_owner == 'Kimballa05'
     runs-on: ubuntu-latest
     steps:
 
