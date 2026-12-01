@@ -36,7 +36,9 @@ c.DockerSpawner.image = CUSTOM_IMAGE
 c.DockerSpawner.cmd = ["jupyterhub-singleuser"]
 c.DockerSpawner.default_url = "/lab"
 c.DockerSpawner.remove = True
-c.DockerSpawner.notebook_dir = "/home/jovyan/work"
+# Open JupyterLab at the image root so the repo's notebooks and scripts are
+# visible; user-created files persist in the jupyterhub-user-<name> volume.
+c.DockerSpawner.notebook_dir = "/home/jovyan"
 c.DockerSpawner.volumes = {"jupyterhub-user-{username}": "/home/jovyan/work"}
 
 # Let Docker containers reach the Hub running on the host via docker0.
