@@ -1,0 +1,39 @@
+# TLJH DockerSpawner config for the agentic-ai-jetstream2-bioinformatics image.
+# Install with:
+#   sudo install -m 0644 tljh/docker.py /opt/tljh/config/jupyterhub_config.d/docker.py
+# Requires: TLJH installed, dockerspawner in the hub env
+#   (sudo /opt/tljh/hub/bin/python3 -m pip install dockerspawner),
+#   and the image pulled (or public so the daemon can pull it):
+#   sudo docker pull ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest
+import subprocess
+
+from dockerspawner import DockerSpawner
+
+CUSTOM_IMAGE = "ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest"
+
+
+def docker0_ip():
+    """Return the host IP address reachable from Docker bridge containers."""
+    try:
+        output = subprocess.check_output(
+            ["ip", "-4", "addr", "show", "docker0"],
+            text=True,
+        )
+        for line in output.splitlines():
+            line = line.strip()
+            if line.startswith("inet "):
+                return line.split()[1].split("/")[0]
+    except Exception:
+        pass
+
+    return "172.17.0.1"
+
+
+c.JupyterHub.spawner_class = DockerSpawner
+c.DockerSpawner.image = CUSTOM_IMAGE
+c.DockerSpawner.remove = True
+c.DockerSpawner.notebook_dir = "/home/jovyan/work"
+c.DockerSpawner.volumes = {"jupyterhub-user-{username}": "/home/jovyan/work"}
+
+# Let Docker containers reach the Hub running on the host via docker0.
+c.JupyterHub.hub_ip = docker0_ip()
