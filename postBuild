@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# repo2docker postBuild: port of the Jetstream2 OpenCode image install
+# (gitlab.com/jetstream-cloud/jetstream2/eot/hubs/imgs, opencode/), adapted to
+# an environment.yml build. Installs the OpenCode CLI, a ttyd browser terminal
+# (stand-in for their ghostty-web server, same /proxy/7681/ URL), and the
+# OpenCode config that routes models through a LiteLLM proxy.
+set -euxo pipefail
+
+BIN="$HOME/.local/bin"
+mkdir -p "$BIN" "$HOME/.config/opencode" "$HOME/.jupyter"
+
+# OpenCode CLI into ~/.local/bin (already on the image PATH).
+npm config prefix "$HOME/.local"
+npm install -g @opencode/cli
+opencode --version
+
+# ttyd: static web-terminal binary. shortcut: unpinned latest; pin a release
+# URL when reproducibility matters.
+curl -fsSL \
+  "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64" \
+  -o "$BIN/ttyd"
+chmod 0755 "$BIN/ttyd"
+
+# Launch (or re-attach) a tmux session running OpenCode, so the TUI survives
+# browser reloads.
+cat > "$BIN/start-opencode" <<'EOF'
+#!/usr/bin/env bash
+exec tmux -f /dev/null new-session -A -s opencode 'exec opencode'
+EOF
+chmod 0755 "$BIN/start-opencode"
+
+# OpenCode config from the repo: LiteLLM plugin, no self-update.
+cp opencode/opencode.jsonc "$HOME/.config/opencode/opencode.jsonc"
+
+# jupyter-server-proxy: serve the terminal at /proxy/7681/ and add a launcher
+# entry. JUPYTERHUB_DEFAULT_URL wins when the hub sets one (docker.py).
+cat > "$HOME/.jupyter/jupyter_server_config.py" <<'EOF'
+import os
+
+c.ServerProxy.servers = {
+    "opencode": {
+        "command": [
+            os.path.expanduser("~/.local/bin/ttyd"),
+            "-W",
+            os.path.expanduser("~/.local/bin/start-opencode"),
+        ],
+        "port": 7681,
+        "timeout": 30,
+        "launcher_entry": {"title": "OpenCode"},
+        "new_browser_tab": False,
+    }
+}
+
+c.ServerApp.default_url = os.environ.get("JUPYTERHUB_DEFAULT_URL", "/proxy/7681/")
+c.LabApp.default_url = c.ServerApp.default_url
+c.ServerApp.ip = "0.0.0.0"
+EOF
+
+echo "postBuild complete"
