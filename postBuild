@@ -10,7 +10,7 @@ BIN="$HOME/.local/bin"
 mkdir -p "$BIN" "$HOME/.config/opencode" "$HOME/.jupyter"
 
 # OpenCode CLI into ~/.local/bin (already on the image PATH).
-npm config prefix "$HOME/.local"
+npm config set prefix "$HOME/.local"
 npm install -g @opencode/cli
 opencode --version
 
