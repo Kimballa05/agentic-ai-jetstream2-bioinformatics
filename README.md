@@ -1,5 +1,78 @@
 # Agentic AI for Bacterial Whole-Genome Sequencing
 
+## System overview & deployment
+
+```text
+GitHub repo (this one)
+  └─ push → .github/workflows/setup.yml → jupyterhub/repo2docker-action
+       └─ builds a Docker image from environment.yml + postBuild
+            └─ pushes to ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest (+SHA tag)
+
+Jetstream2 instance
+  └─ TLJH (JupyterHub) + DockerSpawner
+       └─ each user login → container from that image
+            ├─ JupyterLab: workshop notebooks + bioinfo env
+            │   (seqkit, fastqc, fastp, multiqc, quast, sklearn)
+            └─ OpenCode TUI: ttyd browser terminal on /proxy/7681/,
+               models via a LiteLLM proxy
+```
+
+### Launch a new instance
+
+Condensed; full detail in [`tljh/README.md`](tljh/README.md).
+
+1. **Image**: push to the repo → Actions run green → make the GHCR package public.
+2. **Instance**: Ubuntu 22.04/24.04, `m3.medium` or larger, ports **22/80/443** open.
+3. Install TLJH (README step 1, inside `tmux`).
+4. Clone repo → `pip install dockerspawner` in the hub env →
+   `sudo install -m 0644 tljh/docker.py /opt/tljh/config/jupyterhub_config.d/docker.py` (step 2).
+5. LiteLLM endpoint/key via `sudo systemctl edit jupyterhub` (step 4).
+6. HTTPS — **only the public dashboard DNS name**, never the `dig -x` output (step 3).
+7. `sudo bash tljh/update.sh` — one-shot: pulls image, reloads hub, recreates containers.
+8. Add users in Control Panel → verify: notebook `import sklearn`, terminal
+   `which seqkit`, OpenCode `/models`.
+
+### How to make changes
+
+| Change | Touch | Build? | On instance |
+|---|---|---|---|
+| Python/conda packages | `environment.yml` | yes (image) | `sudo bash tljh/update.sh` |
+| Notebooks / image extras | repo root files, `postBuild` | yes (image) | `sudo bash tljh/update.sh` |
+| OpenCode config (models, plugins) | `opencode/opencode.jsonc` | yes (image) | `sudo bash tljh/update.sh` |
+| Spawner behavior (image, volumes, env) | `tljh/docker.py` | no | reinstall + `tljh-config reload hub` |
+| Hub users / HTTPS / limits | `tljh-config` on instance | no | `tljh-config reload hub/proxy` |
+| Registry / workflow | `.github/workflows/setup.yml` | next push | — |
+
+**Key files**: `environment.yml` (conda stack) · `postBuild` (OpenCode, ttyd,
+proxy config) · `tljh/docker.py` (spawner) · `tljh/update.sh` (instance
+updater) · `tljh/README.md` (runbook) · `.github/workflows/setup.yml`
+(build + push).
+
+**Contribution loop**: fork → branch → PR → merge → green build →
+`tljh/update.sh` on the instance.
+
+### Gotchas (learned the hard way)
+
+- **Conda solve**: bioinfo tools need the `bioconda` channel before
+  `conda-forge`, plus `nodefaults`.
+- **GHCR push**: `IMAGE_NAME` needs the lowercase `kimballa05/` prefix, the
+  workflow needs `permissions: packages: write`, and the job skips forks
+  (`if: github.repository_owner == 'Kimballa05'`).
+- **repo2docker images default to plain `jupyter notebook`** — DockerSpawner
+  needs `cmd = ["jupyterhub-singleuser"]` or every spawn 404s.
+- **`/home/jovyan/work` is the user volume** — it shadows the image's copy;
+  keep persistent user files in `work/` and notebooks at the repo root
+  (`notebook_dir = /home/jovyan`).
+- **`dig -x` returns `js2local`** — internal only; Let's Encrypt rejects it,
+  and one bad domain in the list kills the whole cert order.
+- **npm 9+**: `npm config set prefix`, not `npm config prefix`.
+- **OpenCode first launch** does a one-time npm plugin install (~1 min);
+  later launches reattach instantly via tmux.
+- Docker never auto-refreshes `:latest` — always `docker pull`, then stop the
+  containers.
+
+## The project
+
 To build a scientific workflow in which an **AI agent** retrieves, quality-controls, preprocesses, and evaluates bacterial **whole-genome sequencing (WGS)** data, running on **Jetstream2**.
 
 The workflow will use established bioinformatics tools for sequencing QC and preprocessing, followed by a simple **machine-learning anomaly detection** step. The AI agent will orchestrate the workflow, inspect intermediate results, decide which permitted actions to take, and stop for human review when necessary.
