@@ -5,6 +5,7 @@
 #   (sudo /opt/tljh/hub/bin/python3 -m pip install dockerspawner),
 #   and the image pulled (or public so the daemon can pull it):
 #   sudo docker pull ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest
+import os
 import subprocess
 
 from dockerspawner import DockerSpawner
@@ -40,6 +41,17 @@ c.DockerSpawner.remove = True
 # visible; user-created files persist in the jupyterhub-user-<name> volume.
 c.DockerSpawner.notebook_dir = "/home/jovyan"
 c.DockerSpawner.volumes = {"jupyterhub-user-{username}": "/home/jovyan/work"}
+
+# OpenCode LiteLLM backend (see postBuild / opencode/): read from the hub
+# process environment, e.g. via `sudo systemctl edit jupyterhub` with
+#   [Service]
+#   Environment=LITELLM_BASE_URL=https://your-litellm:4000/v1
+#   Environment=LITELLM_API_KEY=sk-...
+c.DockerSpawner.environment = {
+    "JUPYTERHUB_DEFAULT_URL": "/lab",
+    "LITELLM_BASE_URL": os.environ.get("LITELLM_BASE_URL", "http://127.0.0.1:4000/v1"),
+    "LITELLM_API_KEY": os.environ.get("LITELLM_API_KEY", ""),
+}
 
 # Let Docker containers reach the Hub running on the host via docker0.
 c.JupyterHub.hub_ip = docker0_ip()

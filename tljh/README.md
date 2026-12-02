@@ -71,13 +71,41 @@ sudo tljh-config reload hub
 A transient `Hub not ready: (HTTP status 404)` during reload is expected; the
 next line should say `Hub reload with new configuration complete`.
 
-## 4. Add workshop users
+## 4. Configure OpenCode's LiteLLM backend
+
+The image ships [OpenCode](https://opencode.ai) with the
+`opencode-plugin-litellm` plugin (port of the
+[Jetstream2 OpenCode image](https://gitlab.com/jetstream-cloud/jetstream2/eot/hubs/imgs/-/blob/main/opencode/README.md);
+see `postBuild` and `opencode/opencode.jsonc`). Models come from a LiteLLM
+proxy, set on the instance as hub environment variables:
+
+```bash
+sudo systemctl edit jupyterhub
+```
+
+Add, then `sudo tljh-config reload hub`:
+
+```ini
+[Service]
+Environment=LITELLM_BASE_URL=https://your-litellm-host:4000/v1
+Environment=LITELLM_API_KEY=sk-your-litellm-key
+```
+
+`tljh/docker.py` forwards both to every spawned container (default
+`LITELLM_BASE_URL` is `http://127.0.0.1:4000/v1`).
+
+Users reach OpenCode from the **OpenCode** launcher in JupyterLab, or directly
+at `https://<your-domain>/user/<name>/proxy/7681/`. The TUI runs in a tmux
+session, so a browser reload reattaches instead of losing the session. Pick a
+model with `/models`.
+
+## 5. Add workshop users
 
 Log in as admin → **Control Panel → Admin → Add Users**. Each user gets a
 container on first login. User files in `/home/jovyan/work` persist in their
 docker volume; files outside `work/` reset to the image on restart.
 
-## 5. Verify
+## 6. Verify
 
 ```bash
 sudo journalctl -u jupyterhub -n 40 --no-pager | grep Spawner
@@ -86,6 +114,7 @@ sudo journalctl -u jupyterhub -n 40 --no-pager | grep Spawner
 
 Log in, open a notebook, run `import sklearn, pandas`, and in a terminal run
 `which seqkit fastqc fastp multiqc` — the bioinformatics tools are on PATH.
+Open OpenCode from the launcher and run `/models` — the LiteLLM models list.
 
 # Reloading with new changes
 

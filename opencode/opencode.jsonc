@@ -1,0 +1,15 @@
+{
+  // OpenCode server config, read natively as JSONC (schema: opencode.ai/config.json).
+  "$schema": "https://opencode.ai/config.json",
+  // Pinned at build time and pre-warmed into the plugin cache by the Dockerfile.
+  "plugins": [
+    "opencode-plugin-litellm@1.10.0"
+  ],
+  // The image pins the OpenCode binary; never self-update.
+  "update": "disable",
+  // Show the model's reasoning tokens in the transcript. The TUI reads its
+  // settings from cli.json, so migrate-opencode-config.py syncs this value there.
+  "session": {
+    "thinking": "show"
+  }
+}

@@ -21,3 +21,14 @@ dependencies:
   - fastp>=0.23
   - multiqc>=1.20
   - quast>=5.2
+  # OpenCode agent support (see postBuild and opencode/)
+  - nodejs>=20
+  - jupyter-server-proxy>=4
+  - tmux>=3
+  - ripgrep>=14
+  - fd-find>=9
+  - jq>=1.7
+  - go-yq>=4
+  - uv>=0.4
+  - gh>=2
+  - glab>=1.44
