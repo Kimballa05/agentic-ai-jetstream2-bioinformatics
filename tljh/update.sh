@@ -7,13 +7,22 @@ IMAGE="ghcr.io/kimballa05/agentic-ai-jetstream2-bioinformatics:latest"
 CONFIG=/opt/tljh/config/jupyterhub_config.d/docker.py
 DROPIN=/etc/systemd/system/jupyterhub.service.d/litellm.conf
 
-# 1. LiteLLM backend for OpenCode. Empty answer keeps the current values.
-read -rp "LiteLLM base URL [https://your-litellm:4000/v1]: " LITELLM_BASE_URL
-LITELLM_BASE_URL=${LITELLM_BASE_URL:-https://your-litellm:4000/v1}
+# 1. LiteLLM backend for OpenCode. Source order: persistent volume → existing
+#    drop-in → empty answer keeps the current values.
+SECRETS_DIR=${SECRETS_DIR:-/mnt/tljh-secrets}
+read_litellm() {
+    local k="$1"
+    grep -oP "^${k}=\K.*" "$SECRETS_DIR/litellm.env" 2>/dev/null || true
+}
+LITELLM_BASE_URL=${LITELLM_BASE_URL:-$(read_litellm LITELLM_BASE_URL)}
+read -rp "LiteLLM base URL [$LITELLM_BASE_URL]: " INPUT_URL
+LITELLM_BASE_URL=${INPUT_URL:-$LITELLM_BASE_URL}
+LITELLM_API_KEY=${LITELLM_API_KEY:-$(read_litellm LITELLM_API_KEY)}
 EXISTING_KEY=$(grep -oP '^Environment=LITELLM_API_KEY=\K.*' "$DROPIN" 2>/dev/null || true)
-read -rsp "LiteLLM API key (hidden, Enter keeps existing): " LITELLM_API_KEY
-echo
 LITELLM_API_KEY=${LITELLM_API_KEY:-$EXISTING_KEY}
+read -rsp "LiteLLM API key (hidden, Enter keeps existing): " INPUT_KEY
+echo
+LITELLM_API_KEY=${INPUT_KEY:-$LITELLM_API_KEY}
 
 sudo mkdir -p "$(dirname "$DROPIN")"
 sudo tee "$DROPIN" >/dev/null <<EOF
