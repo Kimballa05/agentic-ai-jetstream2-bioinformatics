@@ -116,6 +116,53 @@ Log in, open a notebook, run `import sklearn, pandas`, and in a terminal run
 `which seqkit fastqc fastp multiqc` — the bioinformatics tools are on PATH.
 Open OpenCode from the launcher and run `/models` — the LiteLLM models list.
 
+# Recreating instances (idle shutdown)
+
+Jetstream2 idle-shutdown deletes the VM: TLJH config, cert state and the
+LiteLLM drop-in all vanish. Two assets survive outside the VM — the repo
+(all config) and a persistent JS2 **volume** (the LiteLLM key).
+
+## One-time: create the secrets volume
+
+1. Jetstream2 dashboard → Volumes → create a 1 GB volume, attach to the
+   instance.
+2. On the instance (first time only):
+
+   ```bash
+   sudo mkfs.ext4 /dev/vdb          # only if the volume is brand new
+   sudo mkdir -p /mnt/tljh-secrets
+   echo '/dev/vdb /mnt/tljh-secrets ext4 defaults,nofail 0 2' | sudo tee -a /etc/fstab
+   sudo mount /mnt/tljh-secrets
+   sudo tee /mnt/tljh-secrets/litellm.env <<EOF
+   LITELLM_BASE_URL=https://your-litellm:4000/v1
+   LITELLM_API_KEY=sk-your-key
+   EOF
+   ```
+
+The same volume reattaches to every new instance; the key is never in the
+repo or a shared image.
+
+## A new instance from scratch
+
+```bash
+git clone https://github.com/Kimballa05/agentic-ai-jetstream2-bioinformatics.git
+cd agentic-ai-jetstream2-bioinformatics
+sudo LITELLM_BASE_URL=... LITELLM_API_KEY=... \
+     TLJH_ADMIN_USER=admin TLJH_ADMIN_PASSWORD=... \
+     bash tljh/bootstrap.sh
+```
+
+Secrets come from the volume automatically if it is mounted; env vars or the
+interactive prompt are fallbacks. Add `TLS_DOMAIN=... TLS_EMAIL=...` to also
+configure HTTPS.
+
+## Faster: snapshot
+
+After one good bootstrap, take a JS2 snapshot of the instance. New instances
+launched from the snapshot need only: attach the volume →
+`sudo bash tljh/update.sh`. The API link and key are picked up from the
+volume — no re-entry, no repo reconfig.
+
 # Reloading with new changes
 
 Three distinct change types, each with its own reload path:
