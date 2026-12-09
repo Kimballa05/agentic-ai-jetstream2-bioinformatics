@@ -1,0 +1,8 @@
+sample_id	run_accession	organism	strategy	source	layout	instrument
+sample01	ERR4567643	Escherichia coli	WGS	GENOMIC	PAIRED	Illumina MiSeq
+sample02	SRR25073407	Escherichia coli	WGS	GENOMIC	PAIRED	Illumina MiSeq
+sample03	SRR29154704	Escherichia coli	WGS	GENOMIC	PAIRED	NextSeq 1000
+sample04	SRR27836258	Escherichia coli	OTHER	NA	PAIRED	NA
+sample05	SRR6671556	Escherichia coli	WGS	GENOMIC	PAIRED	Illumina MiSeq
+sample06	SRR19977937	human gut metagenome	AMPLICON	METAGENOMIC	PAIRED	Illumina MiSeq
+sample07	SRR29542881	Escherichia coli	WGS	GENOMIC	PAIRED	Illumina MiSeq
