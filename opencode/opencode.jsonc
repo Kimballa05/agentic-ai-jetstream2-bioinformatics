@@ -7,6 +7,11 @@
   ],
   // The image pins the OpenCode binary; never self-update.
   "update": "disable",
+  // Disable snapshot/undo: it git-commits the whole workspace on every agent
+  // file change. A single data-heavy WGS session filled a 50G disk in ~4h
+  // (~28G of git objects). Containers are disposable; user files persist in
+  // the work/ volume, so we don't need undo here.
+  "snapshots": false,
   // Show the model's reasoning tokens in the transcript. The TUI reads its
   // settings from cli.json, so migrate-opencode-config.py syncs this value there.
   "session": {

@@ -22,15 +22,29 @@ curl -fsSL \
 chmod 0755 "$BIN/ttyd"
 
 # Launch (or re-attach) a tmux session running OpenCode, so the TUI survives
-# browser reloads.
+# browser reloads. Recreates the persistent-state dirs (the volume may be
+# empty on first login) and seeds the shared config if missing.
 cat > "$BIN/start-opencode" <<'EOF'
 #!/usr/bin/env bash
+mkdir -p "$HOME/work/.opencode/share" "$HOME/work/.opencode/cache"
+[ -f "$HOME/.config/opencode/opencode.jsonc" ] || \
+  cp "$HOME/.local/share/opencode.master.jsonc" "$HOME/.config/opencode/opencode.jsonc"
 exec tmux -f /dev/null new-session -A -s opencode 'exec opencode'
 EOF
 chmod 0755 "$BIN/start-opencode"
 
-# OpenCode config from the repo: LiteLLM plugin, no self-update.
+# OpenCode config from the repo: LiteLLM plugin, no self-update. Baked as a
+# master copy; start-opencode seeds every user's config from it, so all
+# servers share the same config (users keep their own /connect login below).
+cp opencode/opencode.jsonc "$HOME/.local/share/opencode.master.jsonc"
 cp opencode/opencode.jsonc "$HOME/.config/opencode/opencode.jsonc"
+
+# Per-user OpenCode state must survive server respawns: only
+# /home/jovyan/work persists (the jupyterhub-user volume), so /connect
+# logins (auth.json) and the plugin cache live there via symlinks.
+mkdir -p "$HOME/work/.opencode/share" "$HOME/work/.opencode/cache"
+ln -sfn "$HOME/work/.opencode/share" "$HOME/.local/share/opencode"
+ln -sfn "$HOME/work/.opencode/cache" "$HOME/.cache/opencode"
 
 # jupyter-server-proxy: serve the terminal at /proxy/7681/ and add a launcher
 # entry. JUPYTERHUB_DEFAULT_URL wins when the hub sets one (docker.py).
