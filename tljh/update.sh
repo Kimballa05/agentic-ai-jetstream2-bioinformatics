@@ -37,6 +37,11 @@ sudo install -m 0644 tljh/docker.py "$CONFIG"
 # 3. Latest image
 sudo docker pull "$IMAGE"
 
+# The replaced image is dangling garbage in containerd's store and nothing
+# GCs it (a few updates fill a 50G disk) — drop it here. Dangling only:
+# tagged images (this one, guacamole) are kept.
+sudo docker image prune -f
+
 # 4. Restart the hub so it picks up the drop-in and spawner config
 sudo systemctl daemon-reload
 sudo tljh-config reload hub
