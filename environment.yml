@@ -32,3 +32,6 @@ dependencies:
   - uv>=0.4
   - gh>=2
   - glab>=1.44
+  # Version control (workshop FASTQ data is stored in Git LFS)
+  - git
+  - git-lfs
