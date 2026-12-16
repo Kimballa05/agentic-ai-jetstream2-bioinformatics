@@ -39,6 +39,7 @@ Condensed; full detail in [`tljh/README.md`](tljh/README.md).
 | Python/conda packages | `environment.yml` | yes (image) | `sudo bash tljh/update.sh` |
 | Notebooks / image extras | repo root files, `postBuild` | yes (image) | `sudo bash tljh/update.sh` |
 | OpenCode config (models, plugins) | `opencode/opencode.jsonc` | yes (image) | `sudo bash tljh/update.sh` |
+| OpenCode TUI settings (paste display) | `opencode/cli.json` | yes (image) | `sudo bash tljh/update.sh` |
 | Spawner behavior (image, volumes, env) | `tljh/docker.py` | no | reinstall + `tljh-config reload hub` |
 | Hub users / HTTPS / limits | `tljh-config` on instance | no | `tljh-config reload hub/proxy` |
 | Registry / workflow | `.github/workflows/setup.yml` | next push | — |
