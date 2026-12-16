@@ -1,9 +1,9 @@
 {
   // OpenCode server config, read natively as JSONC (schema: opencode.ai/config.json).
   "$schema": "https://opencode.ai/config.json",
-  "experimental": {
-    "disable_paste_summary": true
-  },
+  // Paste display (full text vs summary) is a TUI setting in OpenCode v2,
+  // read from opencode/cli.json ("prompt": {"paste": "full"}). This file's
+  // experimental.disable_paste_summary key was deprecated/inert and removed.
   // Pinned at build time and pre-warmed into the plugin cache by the Dockerfile.
   "plugins": [
     "opencode-plugin-litellm@1.10.0"
